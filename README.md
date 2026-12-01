@@ -14,6 +14,10 @@
 建议打开开发者模式，手机端不会开也没关系，需要用到的时候应该会直接跳转教你开的
 <img width="1274" height="685" alt="image" src="https://github.com/user-attachments/assets/e2fcf880-4640-4db1-aeee-8fc956fc3208" />
 
+
+
+
+
 ## 2、下载 AO3-helper-basic.js这个文件，并导入到你的脚本工具里（油猴、脚本猫等）
 <img width="1455" height="782" alt="image" src="https://github.com/user-attachments/assets/78bf8907-74a9-4cee-b426-0a0e8eba72d5" />
 
