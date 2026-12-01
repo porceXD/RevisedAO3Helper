@@ -1,5 +1,4 @@
-#### 修改自 https://github.com/kekeeya/AO3-Helper<br>
-感谢老师开源！！！！
+#### 修改自 https://github.com/kekeeya/AO3-Helper  感谢老师开源！！！！
 
 # 相较原版的追加功能
 ### 1、可选一键屏蔽匿名作者（使用了黄底，而非原版手动屏蔽的红底；当一篇文同时被手动屏蔽和匿名屏蔽时，将显示手动屏蔽的红底）<br>
