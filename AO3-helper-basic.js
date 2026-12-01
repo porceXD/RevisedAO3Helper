@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         AO3 Helper - Content Filter
 // @namespace    ao3-helper
-// @version      0.1.0
-// @description  Hide AO3 search/listing results by tag/title/summary keyword rules, blocked work IDs, and read/bookmarked status
+// @version      0.3.0
+// @description  Hide AO3 search/listing results by tag/title/summary keyword rules, blocked work IDs, anonymous authors, and read/bookmarked status
 // @author       keya
 // @homepageURL  https://github.com/kekeeya/AO3-Helper
 // @match        https://archiveofourown.org/*
@@ -73,6 +73,39 @@
     return el ? el.textContent.trim() : '';
   }
 
+  function getAuthorName(workEl) {
+    const heading = workEl.querySelector('h4.heading');
+    if (!heading) return '';
+
+    const authorLink = heading.querySelector('a[rel="author"]');
+    if (authorLink) return authorLink.textContent.trim();
+
+    // AO3 匿名作品的作者 "Anonymous" 不是可点击链接，需要从 heading 文本里提取。
+    // 先克隆一份，移除标题链接和脚本注入的控件，避免标题文字干扰作者判断。
+    const clone = heading.cloneNode(true);
+    clone.querySelectorAll('a[href*="/works/"]').forEach((a) => a.remove());
+    clone.querySelectorAll('[class*="ao3-helper-"]').forEach((el) => el.remove());
+    clone.querySelectorAll('img, script, style').forEach((el) => el.remove());
+
+    const text = (clone.textContent || '').replace(/\s+/g, ' ').trim();
+    const m = text.match(/\bby\s+(.+)$/i);
+    return m ? m[1].trim() : '';
+  }
+
+  function isAnonymousAuthor(workEl) {
+    if (workEl.dataset.ao3HelperAnonymousAuthorChecked === '1') {
+      return workEl.dataset.ao3HelperAnonymousAuthor === '1';
+    }
+
+    const author = getAuthorName(workEl);
+    if (!author) return false;
+
+    const anonymous = author === 'Anonymous';
+    workEl.dataset.ao3HelperAnonymousAuthorChecked = '1';
+    workEl.dataset.ao3HelperAnonymousAuthor = anonymous ? '1' : '0';
+    return anonymous;
+  }
+
   function textMatches(text, keyword, mode) {
     if (!text) return false;
     const t = text.toLowerCase();
@@ -140,6 +173,7 @@
       if (workEl.dataset.ao3HelperHardHidden === '1') return;
       const texts = { tag: getTagTexts(workEl), title: getTitleText(workEl), summary: getSummaryText(workEl) };
       if (ruleMatchesWork(rule, texts)) {
+        removeAnonymousPlaceholder(workEl, true);
         workEl.style.display = 'none';
         workEl.dataset.ao3HelperHardHidden = '1';
       }
@@ -511,7 +545,73 @@
     heading.appendChild(link);
   }
 
+  // --- 标题占位文本（星号/完整标题 二选一，由 maskTitles 控制） ---
+  function buildMaskedTitleText(title) {
+    return maskTitles ? '*'.repeat(title.length) : title;
+  }
+
+  function anonymousPlaceholderText(title) {
+    return '已屏蔽匿名作品: ' + buildMaskedTitleText(title);
+  }
+
+  function manualPlaceholderText(title) {
+    return '已手动屏蔽：' + buildMaskedTitleText(title) + ' ';
+  }
+
+  // 切换"隐藏标题为星号"后，已经在页面上的占位符要立刻跟着变
+  function updatePlaceholderLabels() {
+    document.querySelectorAll('.ao3-helper-anonymous-blocked-placeholder').forEach((el) => {
+      const label = el.querySelector('.ao3-helper-placeholder-label');
+      if (label) label.textContent = anonymousPlaceholderText(el.dataset.title || '');
+    });
+    document.querySelectorAll('.ao3-helper-manual-blocked-placeholder').forEach((el) => {
+      const label = el.querySelector('.ao3-helper-placeholder-label');
+      if (label) label.textContent = manualPlaceholderText(el.dataset.title || '');
+    });
+  }
+
+  function removeAnonymousPlaceholder(workEl, keepHidden) {
+    const workId = getWorkId(workEl);
+    const prev = workEl.previousElementSibling;
+    if (prev && prev.classList.contains('ao3-helper-anonymous-blocked-placeholder')) prev.remove();
+
+    if (workId) {
+      document.querySelectorAll('.ao3-helper-anonymous-blocked-placeholder[data-workid="' + workId + '"]').forEach((el) => el.remove());
+    }
+
+    delete workEl.dataset.ao3HelperAnonymousPlaceholderAdded;
+    if (workEl.dataset.ao3HelperAnonymousHidden === '1') {
+      delete workEl.dataset.ao3HelperAnonymousHidden;
+      if (!keepHidden) workEl.style.display = '';
+    }
+  }
+
+  function hideWithAnonymousPlaceholder(workEl, workId) {
+    const title = getTitleText(workEl) || ('Work ' + (workId || ''));
+    workEl.style.display = 'none';
+    workEl.dataset.ao3HelperAnonymousHidden = '1';
+
+    if (workEl.dataset.ao3HelperAnonymousPlaceholderAdded === '1') return;
+    workEl.dataset.ao3HelperAnonymousPlaceholderAdded = '1';
+
+    const placeholder = document.createElement('li');
+    placeholder.className = 'ao3-helper-anonymous-blocked-placeholder';
+    placeholder.dataset.workid = workId || '';
+    placeholder.dataset.title = title;
+    placeholder.style.cssText = 'padding:8px 12px;background:#fff8e1;color:#7a5b00;font-size:13px;border-radius:6px;margin:6px 0;list-style:none;border:1px solid #ffe69c;';
+
+    const label = document.createElement('span');
+    label.className = 'ao3-helper-placeholder-label';
+    label.textContent = anonymousPlaceholderText(title);
+    placeholder.appendChild(label);
+
+    workEl.parentNode.insertBefore(placeholder, workEl);
+  }
+
   function hideWithManualBlockPlaceholder(workEl, workId) {
+    // 已有屏蔽优先：如果这条曾被匿名屏蔽，先清掉匿名占位，保持隐藏状态
+    removeAnonymousPlaceholder(workEl, true);
+
     workEl.style.display = 'none';
     workEl.dataset.ao3HelperHardHidden = '1';
     if (workEl.dataset.ao3HelperPlaceholderAdded === '1') return; // 避免重复触发时插入多份占位符
@@ -520,8 +620,14 @@
     const placeholder = document.createElement('li');
     placeholder.className = 'ao3-helper-manual-blocked-placeholder';
     placeholder.dataset.workid = workId;
+    placeholder.dataset.title = title;
     placeholder.style.cssText = 'padding:8px 12px;background:#f8d7da;color:#842029;font-size:13px;border-radius:6px;margin:6px 0;list-style:none;';
-    placeholder.appendChild(document.createTextNode('已手动屏蔽：' + title + ' '));
+
+    const label = document.createElement('span');
+    label.className = 'ao3-helper-placeholder-label';
+    label.textContent = manualPlaceholderText(title);
+    placeholder.appendChild(label);
+
     const undo = document.createElement('span');
     undo.className = 'ao3-helper-undo-link';
     undo.dataset.workid = workId;
@@ -599,6 +705,7 @@
         if (matchesStaticConfig) {
           // 已经被脚本自带规则覆盖了，手动屏蔽缓存里这条是多余的，直接清掉
           removeManualBlock(workId);
+          removeAnonymousPlaceholder(workEl, true);
           workEl.style.display = 'none';
           workEl.dataset.ao3HelperHardHidden = '1';
           return;
@@ -608,6 +715,7 @@
       }
 
       if (matchesStaticConfig) {
+        removeAnonymousPlaceholder(workEl, true);
         workEl.style.display = 'none';
         workEl.dataset.ao3HelperHardHidden = '1';
         return;
@@ -619,9 +727,27 @@
     });
   }
 
+  function applyAnonymousFilter() {
+    getAllWorkEls().forEach((workEl) => {
+      const anonymous = isAnonymousAuthor(workEl);
+      const hardHidden = workEl.dataset.ao3HelperHardHidden === '1';
+
+      if (!hideAnonymous || !anonymous || hardHidden) {
+        if (workEl.dataset.ao3HelperAnonymousHidden === '1') {
+          removeAnonymousPlaceholder(workEl, hardHidden);
+        }
+        return;
+      }
+
+      hideWithAnonymousPlaceholder(workEl, getWorkId(workEl));
+    });
+  }
+
   // --- 已读/已收藏 状态 ---
   let hideRead = false;
   let hideBookmarked = false;
+  let hideAnonymous = false;
+  let maskTitles = true; // 默认勾选：隐藏标题，用星号代替
   let readIds = new Set();
   let bookmarkedIds = new Set();
   let bannerExpanded = false; // 横幅第二行（各种开关/按钮）默认收起，减少置顶的信息量
@@ -630,6 +756,8 @@
   async function loadPersistentState() {
     hideRead = await GM.getValue('ao3Helper_hideRead', false);
     hideBookmarked = await GM.getValue('ao3Helper_hideBookmarked', false);
+    hideAnonymous = await GM.getValue('ao3Helper_hideAnonymous', false);
+    maskTitles = await GM.getValue('ao3Helper_maskTitles', true);
     // 过滤集合=已确认的+这一轮同步中还没收尾的，同步进行中也能立刻生效
     const readingsStable = await GM.getValue('ao3Helper_readingsIds', []);
     const readingsPending = await GM.getValue('ao3Helper_readingsPendingIds', []);
@@ -661,6 +789,7 @@
     if (!AO3_USERNAME) return; // 没配用户名就不该生效，哪怕缓存里还留着旧数据
     getAllWorkEls().forEach((workEl) => {
       if (workEl.dataset.ao3HelperHardHidden === '1') return;
+      if (workEl.dataset.ao3HelperAnonymousHidden === '1') return;
       const workId = getWorkId(workEl);
       if (!workId) return;
       const shouldHide = (hideRead && readIds.has(workId)) || (hideBookmarked && bookmarkedIds.has(workId));
@@ -998,7 +1127,7 @@
 
   async function clearAllCache() {
     const keys = [
-      'ao3Helper_hideRead', 'ao3Helper_hideBookmarked',
+      'ao3Helper_hideRead', 'ao3Helper_hideBookmarked', 'ao3Helper_hideAnonymous', 'ao3Helper_maskTitles',
       'ao3Helper_readingsIds', 'ao3Helper_bookmarksIds',
       'ao3Helper_readingsPage', 'ao3Helper_bookmarksPage',
       'ao3Helper_readingsSyncedAt', 'ao3Helper_bookmarksSyncedAt',
@@ -1020,6 +1149,91 @@
     }
     location.reload();
   }
+
+  async function importConfigData(data) {
+    if (!data || typeof data !== 'object') {
+      throw new Error('不是有效的配置对象');
+    }
+
+    const importedRules = Array.isArray(data.rules) ? data.rules : [];
+    const importedIds = Array.isArray(data.blockedIds) ? data.blockedIds : [];
+
+    const existingRuleKeys = new Set(
+      FILTER_RULES.map((r) => keywordTextKey(r.keyword))
+        .concat(manualBlockedTagRules.map((r) => keywordTextKey(r.keyword)))
+    );
+
+    let rulesAdded = 0;
+    for (const raw of importedRules) {
+      if (!raw || typeof raw.keyword !== 'string' || !raw.keyword.trim()) continue;
+
+      const scopes = raw.scopes && typeof raw.scopes === 'object'
+        ? { tag: !!raw.scopes.tag, title: !!raw.scopes.title, summary: !!raw.scopes.summary }
+        : { tag: true, title: false, summary: false };
+
+      if (!scopes.tag && !scopes.title && !scopes.summary) continue;
+
+      const mode = raw.mode === 'exact' ? 'exact' : 'fuzzy';
+      const key = keywordTextKey(raw.keyword);
+      if (existingRuleKeys.has(key)) continue;
+
+      manualBlockedTagRules.push({
+        keyword: raw.keyword.trim(),
+        scopes: scopes,
+        mode: mode,
+      });
+      existingRuleKeys.add(key);
+      rulesAdded++;
+    }
+
+    if (rulesAdded > 0) {
+      await GM.setValue('ao3Helper_manualBlockedTagRules', manualBlockedTagRules);
+    }
+
+    const existingIdSet = new Set(
+      BLOCKED_WORK_IDS.map((id) => String(id))
+        .concat(manualBlockedList.map((entry) => String(entry.id)))
+    );
+
+    let idsAdded = 0;
+    for (const raw of importedIds) {
+      let id = '';
+      let note = '';
+
+      if (typeof raw === 'string' || typeof raw === 'number') {
+        id = String(raw);
+      } else if (raw && (typeof raw.id === 'string' || typeof raw.id === 'number')) {
+        id = String(raw.id);
+        note = typeof raw.note === 'string' ? raw.note : '';
+      } else {
+        continue;
+      }
+
+      if (!id || existingIdSet.has(id)) continue;
+
+      manualBlockedList.push({ id: id, note: note });
+      existingIdSet.add(id);
+      idsAdded++;
+    }
+
+    if (idsAdded > 0) {
+      rebuildManualBlockedIdSet();
+      await GM.setValue('ao3Helper_manualBlockedIds', manualBlockedList);
+    }
+
+    if (typeof data.hideAnonymous === 'boolean') {
+      hideAnonymous = data.hideAnonymous;
+      await GM.setValue('ao3Helper_hideAnonymous', hideAnonymous);
+    }
+
+    if (typeof data.maskTitles === 'boolean') {
+      maskTitles = data.maskTitles;
+      await GM.setValue('ao3Helper_maskTitles', maskTitles);
+    }
+
+    return { rulesAdded: rulesAdded, idsAdded: idsAdded };
+  }
+
   // -----------------------------
 
   // --- UI ---
@@ -1162,6 +1376,42 @@
     stickyLabel.appendChild(stickyCb);
     stickyLabel.appendChild(document.createTextNode(' 始终吸顶'));
 
+    // 新增：隐藏标题为星号（默认勾选；取消勾选时弹确认框）
+    const maskLabel = document.createElement('label');
+    maskLabel.style.cssText = 'cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px;';
+    const maskCb = document.createElement('input');
+    maskCb.type = 'checkbox';
+    maskCb.id = 'ao3-helper-mask-titles-cb';
+    maskCb.checked = maskTitles;
+    maskCb.addEventListener('change', async function () {
+      if (!maskCb.checked) {
+        const ok = confirm('取消勾选后，已屏蔽的作品将直接显示完整标题，是否继续？');
+        if (!ok) {
+          maskCb.checked = true;
+          return;
+        }
+      }
+      maskTitles = maskCb.checked;
+      await GM.setValue('ao3Helper_maskTitles', maskTitles);
+      updatePlaceholderLabels();
+    });
+    maskLabel.appendChild(maskCb);
+    maskLabel.appendChild(document.createTextNode(' 隐藏标题'));
+
+    const anonymousLabel = document.createElement('label');
+    anonymousLabel.style.cssText = 'cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px;';
+    const anonymousCb = document.createElement('input');
+    anonymousCb.type = 'checkbox';
+    anonymousCb.id = 'ao3-helper-anonymous-cb';
+    anonymousCb.checked = hideAnonymous;
+    anonymousCb.addEventListener('change', async function () {
+      hideAnonymous = anonymousCb.checked;
+      await GM.setValue('ao3Helper_hideAnonymous', hideAnonymous);
+      refreshUI();
+    });
+    anonymousLabel.appendChild(anonymousCb);
+    anonymousLabel.appendChild(document.createTextNode(' 屏蔽匿名作品'));
+
     const addKeywordBtn = document.createElement('button');
     addKeywordBtn.type = 'button';
     addKeywordBtn.textContent = '添加屏蔽词';
@@ -1174,10 +1424,12 @@
     configBtn.style.cssText = 'font-size:12px;padding:2px 8px;cursor:pointer;background:#f0f0f0;color:#444;border:1px solid #ccc;border-radius:4px;';
     configBtn.addEventListener('click', function () { showBlockConfigDialog(); });
 
-    // 吸顶开关/添加屏蔽词/屏蔽配置包成一组，避免toolsRow换行时把它们拆散到两行
+    // 吸顶开关/标题星号/匿名屏蔽/添加屏蔽词/屏蔽配置包成一组，避免toolsRow换行时把它们拆散到两行
     const stickyToolsGroup = document.createElement('div');
-    stickyToolsGroup.style.cssText = 'display:flex;gap:16px;align-items:center;';
+    stickyToolsGroup.style.cssText = 'display:flex;gap:16px;align-items:center;flex-wrap:wrap;';
     stickyToolsGroup.appendChild(stickyLabel);
+    stickyToolsGroup.appendChild(maskLabel);
+    stickyToolsGroup.appendChild(anonymousLabel);
     stickyToolsGroup.appendChild(addKeywordBtn);
     stickyToolsGroup.appendChild(configBtn);
     toolsRow.appendChild(stickyToolsGroup);
@@ -1191,6 +1443,8 @@
         version: 1,
         exportedAt: new Date().toISOString(),
         autoSync: AUTO_SYNC,
+        hideAnonymous: hideAnonymous,
+        maskTitles: maskTitles,
         rules: FILTER_RULES.concat(manualBlockedTagRules),
         blockedIds: BLOCKED_WORK_IDS.map((id) => ({ id: id, note: '' })).concat(manualBlockedList),
       };
@@ -1204,6 +1458,49 @@
       document.body.removeChild(a);
       URL.revokeObjectURL(url);
     });
+
+    const importBtn = document.createElement('button');
+    importBtn.type = 'button';
+    importBtn.textContent = '导入配置';
+    importBtn.style.cssText = 'font-size:12px;padding:2px 8px;cursor:pointer;background:#f0f0f0;color:#444;border:1px solid #ccc;border-radius:4px;';
+    importBtn.addEventListener('click', function () {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.style.display = 'none';
+      document.body.appendChild(input);
+
+      input.addEventListener('change', async function () {
+        const file = input.files && input.files[0];
+        input.remove();
+        if (!file) return;
+
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          const result = await importConfigData(data);
+
+          // 让页面上所有作品重新走一遍过滤判断
+          getAllWorkEls().forEach((workEl) => {
+            delete workEl.dataset.ao3HelperChecked;
+          });
+          // 导入的偏好开关同步到横幅上的勾选框
+          const anonCbEl = document.getElementById('ao3-helper-anonymous-cb');
+          if (anonCbEl) anonCbEl.checked = hideAnonymous;
+          const maskCbEl = document.getElementById('ao3-helper-mask-titles-cb');
+          if (maskCbEl) maskCbEl.checked = maskTitles;
+          refreshUI();
+          updatePlaceholderLabels();
+
+          alert('导入完成：新增关键词规则 ' + result.rulesAdded + ' 条，新增屏蔽 Work ' + result.idsAdded + ' 个。');
+        } catch (e) {
+          alert('导入失败：' + (e && e.message ? e.message : '文件格式不正确'));
+        }
+      });
+
+      input.click();
+    });
+
     const clearBtn = document.createElement('button');
     clearBtn.type = 'button';
     clearBtn.textContent = '清空所有缓存';
@@ -1221,7 +1518,7 @@
       window.open('https://github.com/kekeeya/AO3-Helper', '_blank', 'noopener,noreferrer');
     });
 
-    // 下载配置/清空缓存/GitHub包成一组，避免toolsRow换行时把它们拆散到两行
+    // 下载配置/导入配置/清空缓存/GitHub包成一组，避免toolsRow换行时把它们拆散到两行
     const githubSeparator = document.createElement('span');
     githubSeparator.textContent = '|';
     githubSeparator.style.cssText = 'color:#8a6d3b;';
@@ -1233,8 +1530,9 @@
     githubGroup.appendChild(githubLink);
 
     const exportClearGroup = document.createElement('div');
-    exportClearGroup.style.cssText = 'display:flex;gap:16px;align-items:center;';
+    exportClearGroup.style.cssText = 'display:flex;gap:16px;align-items:center;flex-wrap:wrap;';
     exportClearGroup.appendChild(exportBtn);
+    exportClearGroup.appendChild(importBtn);
     exportClearGroup.appendChild(clearBtn);
     exportClearGroup.appendChild(githubGroup);
     toolsRow.appendChild(exportClearGroup);
@@ -1306,6 +1604,7 @@
 
   function refreshUI() {
     applyHardFilters();
+    applyAnonymousFilter();
     applyReadBookmarkFilter();
     injectTagBlockControl();
 
