@@ -1,11 +1,13 @@
 修改自 https://github.com/kekeeya/AO3-Helper
 （目前施工中）
 
-相较原版的追加功能：
+## 相较原版的追加功能
+1、可选一键屏蔽匿名作者（使用了黄底，而非原版手动屏蔽的红底；当一篇文同时被手动屏蔽和匿名屏蔽时，将显示手动屏蔽的红底）
+2、可选不显示具体标题名（默认勾选）
+3、添加了导入配置文件的按钮
 
 
-
-使用方法：
+## 使用方法：
 
 1、
 电脑端——下载油猴/脚本猫一类的脚本工具
@@ -26,3 +28,8 @@
 <img width="2547" height="672" alt="image" src="https://github.com/user-attachments/assets/b64035a8-5e0a-4579-92e6-bffaae29b487" />
 
 
+## 如果您已经有别人分享的配置文件
+
+导入功能不会替代你原本的屏蔽配置，请放心导入
+
+<img width="1520" height="132" alt="image" src="https://github.com/user-attachments/assets/01c9f4d7-efad-47a0-8809-9b4aa7eee1c1" />
