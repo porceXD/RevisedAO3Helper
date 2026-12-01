@@ -12,8 +12,10 @@
 ## 1、前置准备（后续示例使用狐猴浏览器+脚本猫）
 手机端：下载脚本插件（如脚本猫、油猴）+支持安装这类插件的浏览器（如狐猴 kiwi edge浏览器）
 电脑端：下载脚本插件（如脚本猫、油猴）
+
 狐猴浏览器：https://lemurbrowser.com/new_version_test/app/zh.html
 脚本猫：https://scriptcat.org/zh-CN
+
 （可选）建议打开开发者模式，手机端不会开也没关系，需要用到的时候应该会直接跳转教你开的
 <img width="1274" height="685" alt="image" src="https://github.com/user-attachments/assets/e2fcf880-4640-4db1-aeee-8fc956fc3208" />
 
