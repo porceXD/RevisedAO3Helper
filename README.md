@@ -39,7 +39,6 @@
 
 
 ## 3、如果您已经有别人分享的配置文件
-
-导入功能不会替代你原本的屏蔽配置，请放心导入
-
+### 功能不会替代你原本的屏蔽配置，请放心导入
+进入ao3网页：https://archiveofourown.org/，等待插件的弹窗显示，之后才能开始导入
 <img width="1520" height="132" alt="image" src="https://github.com/user-attachments/assets/01c9f4d7-efad-47a0-8809-9b4aa7eee1c1" />
