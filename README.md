@@ -1,8 +1,15 @@
 #### 修改自 https://github.com/kekeeya/AO3-Helper  感谢老师开源！！！！
 
 # 相较原版的追加功能
+<img width="1530" height="78" alt="image" src="https://github.com/user-attachments/assets/ca0a6ee4-8628-4069-9c76-317a8d0e8d91" />
+
 ### 1、可选一键屏蔽匿名作者（使用了黄底，而非原版手动屏蔽的红底；当一篇文同时被手动屏蔽和匿名屏蔽时，将显示手动屏蔽的红底）<br>
+<img width="603" height="54" alt="image" src="https://github.com/user-attachments/assets/89f8eb66-54eb-43f5-a1e0-5a39d7989a0f" />
+<img width="1494" height="132" alt="image" src="https://github.com/user-attachments/assets/eccc3dc8-f52b-415b-b09d-68547879bace" />
+
 ### 2、可选不显示具体标题名（默认勾选）<br>
+ 
+
 ### 3、添加了导入配置文件的按钮<br>
 
 
