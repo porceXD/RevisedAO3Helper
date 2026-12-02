@@ -23,7 +23,9 @@
 
 
 ## 2、下载 AO3-helper-basic.js这个文件，并导入到你的脚本工具里（油猴、脚本猫等）
+以下两个图的任选一个地方下载就行，都一样
 <img width="1455" height="782" alt="image" src="https://github.com/user-attachments/assets/78bf8907-74a9-4cee-b426-0a0e8eba72d5" />
+<img width="2084" height="1283" alt="image" src="https://github.com/user-attachments/assets/4348242c-63f5-42d5-8f05-035bd7c84ade" />
 
 ### ①脚本猫+电脑端示例
 
