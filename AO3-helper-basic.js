@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         AO3 Helper - Content Filter
 // @namespace    ao3-helper
-// @version      0.3.0
+// @version      0.3.1
 // @description  Hide AO3 search/listing results by tag/title/summary keyword rules, blocked work IDs, anonymous authors, and read/bookmarked status
 // @author       keya
 // @homepageURL  https://github.com/kekeeya/AO3-Helper
@@ -1396,7 +1396,7 @@
       updatePlaceholderLabels();
     });
     maskLabel.appendChild(maskCb);
-    maskLabel.appendChild(document.createTextNode(' 隐藏标题'));
+    maskLabel.appendChild(document.createTextNode(' 隐藏标题为星号'));
 
     const anonymousLabel = document.createElement('label');
     anonymousLabel.style.cssText = 'cursor:pointer;font-size:12px;display:flex;align-items:center;gap:4px;';
@@ -1510,24 +1510,36 @@
       if (confirmed) clearAllCache();
     });
 
-    // 用span而不是<a>：AO3站点自己的链接样式会叠加成双下划线
-    const githubLink = document.createElement('span');
-    githubLink.textContent = 'GitHub';
-    githubLink.style.cssText = 'cursor:pointer;text-decoration:underline;font-size:13px;color:#8a6d3b;';
-    githubLink.addEventListener('click', function () {
+    // 链接用 span 而不是 <a>：AO3站点自己的链接样式会叠加成双下划线
+    // 原版链接
+    const originalLink = document.createElement('span');
+    originalLink.textContent = '原版';
+    originalLink.style.cssText = 'cursor:pointer;text-decoration:underline;font-size:13px;color:#8a6d3b;';
+    originalLink.addEventListener('click', function () {
       window.open('https://github.com/kekeeya/AO3-Helper', '_blank', 'noopener,noreferrer');
     });
 
-    // 下载配置/导入配置/清空缓存/GitHub包成一组，避免toolsRow换行时把它们拆散到两行
+    // 改版链接
+    const revisedLink = document.createElement('span');
+    revisedLink.textContent = '改版';
+    revisedLink.style.cssText = 'cursor:pointer;text-decoration:underline;font-size:13px;color:#8a6d3b;';
+    revisedLink.addEventListener('click', function () {
+      window.open('https://github.com/porceXD/RevisedAO3Helper', '_blank', 'noopener,noreferrer');
+    });
+
+    // 分隔符（与之前保持一致：前置一个"|"），并保持项目间 9px 间距
     const githubSeparator = document.createElement('span');
     githubSeparator.textContent = '|';
     githubSeparator.style.cssText = 'color:#8a6d3b;';
+
+
 
     // 负margin把分隔符往左拉，抵消外层16px的gap，让"|"两侧都是9px
     const githubGroup = document.createElement('span');
     githubGroup.style.cssText = 'display:flex;gap:9px;align-items:center;margin-left:-7px;';
     githubGroup.appendChild(githubSeparator);
-    githubGroup.appendChild(githubLink);
+    githubGroup.appendChild(originalLink);
+    githubGroup.appendChild(revisedLink);
 
     const exportClearGroup = document.createElement('div');
     exportClearGroup.style.cssText = 'display:flex;gap:16px;align-items:center;flex-wrap:wrap;';
